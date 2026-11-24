@@ -174,6 +174,13 @@ When adding a new compliance rule: add to `evaluate()`, return it in the `rules`
 - **Build:** `npm run build` → `dist/ScreenCap-darwin-arm64/ScreenCap.app`
 - **See `screencap/README.md`** for the file map and how scroll stitching / recording work
 
+### /stadium-edit — Stadium Edit (clean warmup music for the PA)
+- **What:** Load songs you own, auto-draft the swear words (in-browser Whisper), review on a waveform, then play the censored versions on Game Day. Censor styles: silence, beep, reverse, vocal cut
+- **Stack:** React 19 + Vite; `base: '/stadium-edit/'`; no backend — songs and edit maps live in IndexedDB; transformers.js loads from CDN at runtime (no npm dependency)
+- **Dev:** `cd stadium-edit && npm run dev`
+- **Deploy:** `npm run deploy` — builds and copies `dist/assets` + built `index.html` into `stadium-edit/`. **Run it after any `npm run dev` before committing**, or the page is blank. Source page is `index.src.html`.
+- **Before changing it, read `stadium-edit/NOTES.md`** — data model (cues, status), censor styles, file map, known limits, backlog.
+
 ### /tactics — OLD copy of the tactics board (don't use for drills)
 - **Drills → plays and videos go ONLY to the new board repo `/Users/aaronglass/git/tactics`** (`Coach-Approach/tactics`), in `plays/<sport>/`. Never write specs, plays or videos into `aaglass20.github.io/tactics/`. See `/drill-to-play`.
 

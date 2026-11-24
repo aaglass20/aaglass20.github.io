@@ -1,87 +1,73 @@
-# Stadium Edit — Enhancement Notes
+# Stadium Edit — Notes
 
-## Detection Strategy Roadmap
+Clean warmup music for a gym or field PA. The user loads songs they own, each song gets an
+**edit map** (a list of timestamped cues), and Game Day plays the songs already censored.
 
-### Phase 1 (current): Web Speech API + local word list
-- **How:** Browser's built-in SpeechRecognition API, free, no key required
-- **Limitation:** Designed for clean speech — accuracy drops when vocals are layered over a beat
-- **Word matching:** Exact match against a curated local list (`src/data/wordList.js`)
-- **Use case:** Good enough for clear/loud vocal tracks; misses words buried in heavy beats
+The first version (live listening with the Web Speech API and a 10-second delay) was dropped:
+detection on music was too unreliable. Nothing is detected at play time any more.
 
----
+## How it works
 
-### Phase 2 (future option): AI Speech-to-Text API
+1. **Playlist** — audio files are stored in the browser (IndexedDB), with a small record per song.
+2. **Auto-draft** — Whisper runs in the browser (transformers.js in a web worker, WebGPU when
+   available) and returns word-level timestamps. Flagged words become cues. The audio is not uploaded.
+3. **Review** — waveform editor: drag cue edges, nudge by 50 ms, hold M to mark by ear, double-click
+   a transcript word to censor it. The user marks the song **Ready**.
+4. **Game Day** — plays only Ready songs, auto-advances, has Fade out and a Kill Sound button.
 
-**AssemblyAI** (recommended for music)
-- Real-time streaming STT with word-level timestamps
-- ~$0.01/min; handles music better than generic STT
-- API: `wss://api.assemblyai.com/v2/realtime/ws`
-- Integration point: replace `SpeechRecognition` in `LiveMode.jsx` with WebSocket stream
+## Data model
 
-**Deepgram**
-- Also real-time streaming, similar pricing
-- Has a `profanity_filter` param (auto-redaction) — could skip local word list entirely
-- API: `wss://api.deepgram.com/v1/listen`
+Song record (`songs` store): `{ id, title, fileName, duration, cues, words, status, order }`
 
-**OpenAI Whisper** (file-based only, not real-time)
-- Best accuracy of the three
-- Gives word-level timestamps — ideal for Upload mode
-- Not suitable for live mode (inference latency too high for real-time)
-- Cost: $0.006/min
-- Integration point: `UploadMode.jsx` → send file to `/v1/audio/transcriptions` → map timestamps to mute list
+- `status`: `unchecked` → `draft` (has cues or was auto-drafted) → `ready` (a person signed off)
+- `cues`: `{ id, start, end, word, source: 'auto' | 'manual', mode? }` — times in seconds;
+  `mode` overrides the default censor style for that one cue
+- `words`: the transcript, `{ s, e, w }` per word, or `null` before auto-draft
 
----
+Any hand edit turns a cue `manual`. Re-running auto-draft replaces `auto` cues and keeps `manual` ones.
 
-### Phase 3 (future option): Source Separation before STT
+Settings (localStorage `stadium-edit:settings`): `mode`, `padMs`, `level`, `extraWords`, `readyOnly`, `model`.
 
-The hardest part of music transcription is that vocals are mixed with instruments.
-Separating them first dramatically improves STT accuracy.
+## Censor styles (`renderCensored` in `src/lib/engine.js`)
 
-**Demucs** (Meta AI) — best quality, Python CLI
-- `python -m demucs --two-stems=vocals input.mp3`
-- Outputs `vocals.wav` + `no_vocals.wav`
-- Can run as a local server; web app sends file, gets back isolated vocal track
+The censored copy of a song is rendered into its own buffer from the cue list, so playback is
+exact. Each cue is widened by `padMs` and gets 12 ms fades outside that.
 
-**Spleeter** (Deezer) — faster, slightly lower quality
+| Style | What it does |
+|---|---|
+| `mute` | Silence |
+| `beep` | Silence plus a 1 kHz tone |
+| `reverse` | Plays the region backwards |
+| `vocalcut` | Keeps centre-channel bass (< 150 Hz) and everything that differs left/right; centred vocals drop out. On a mono track this is just the bass. |
 
-**Integration point for Upload mode:**
-1. User uploads MP3
-2. Send to Demucs server → get `vocals.wav` back
-3. Run Whisper on `vocals.wav` → get word timestamps
-4. Apply mute to original file at those timestamps
+To add a style: add it to `MODES` and add a branch in `renderCensored`.
 
-This combo (Demucs + Whisper) would be near-perfect accuracy for a pre-process workflow.
+## File map
 
----
+- `src/lib/engine.js` — decode cache, `renderCensored`, waveform peaks, WAV export, the `player` singleton
+- `src/lib/store.js` — IndexedDB songs/blobs, settings, status labels
+- `src/lib/words.js` — word lists (strong / mild), stems, matching
+- `src/lib/autodraft.js` + `transcribe.worker.js` — speech-to-text and words → cues
+- `src/components/` — `Library`, `Editor` (+ `Waveform`), `GameDay`
 
-## Known Limitations (Phase 1)
+`player.owner` (`'edit'` or `'game'`) says which screen loaded the current song; Game Day stays
+mounted while other tabs are open so music keeps playing.
 
-1. **System audio capture:** `getUserMedia` in browsers captures microphone only —
-   not the system audio/DJ software output. For stadium use, a virtual audio cable
-   is required (BlackHole on Mac, VB-Cable on Windows) to route DJ app → browser mic input.
+## Known limits
 
-2. **STT on music:** Web Speech API was trained on clean speech. Beat-heavy tracks
-   with vocals mixed in will have high miss rates (~30-40% accuracy in testing).
+- Auto-draft was only tested on clear speech over a synthetic beat. Expect misses on fast rap and
+  dense mixes — review is required, which is why Game Day defaults to Ready songs only.
+- The speech library and model load from jsDelivr and Hugging Face on first use (about 150 MB for
+  the fast model), then come from the browser cache. Playback itself needs no network.
+- `vocalcut` is a centre-cancel, not real stem separation; reverb tails and wide backing vocals stay.
+- Files that carry DRM (old iTunes purchases, anything from a streaming app) will not decode.
 
-3. **Per-word timestamps:** The Web Speech API returns utterance transcripts, not
-   per-word timestamps. The 10-second buffer + scheduled mute is an approximation.
-   Phase 2 (AssemblyAI/Deepgram) returns true word-level timestamps.
+## Backlog
 
-4. **HTTPS requirement:** `getUserMedia` requires HTTPS in production (GitHub Pages
-   is HTTPS). Local Vite dev server is HTTP — Chrome allows localhost, but other
-   browsers may block it.
-
-5. **Export format:** Upload mode exports as WAV (lossless but large). MP3 export
-   would require `lamejs` library. WAV is fine for a stadium PA system workflow.
-
----
-
-## Future Feature Ideas
-
-- [ ] Drag-and-drop playlist queue (process multiple songs in batch)
-- [ ] Visual waveform display with marked segments highlighted in red
-- [ ] "Beep" mode — substitute a tone instead of silence
-- [ ] Adjustable mute window (currently ±1.5s around detected word)
-- [ ] Custom word list editor in the UI (add/remove words without editing code)
-- [ ] School-safe presets (more conservative vs. less conservative lists)
-- [ ] Confidence threshold slider for speech recognition
+- [ ] Real stem separation (Demucs) for a cleaner vocal cut and better auto-draft accuracy —
+      likely a local helper or a desktop build
+- [ ] Desktop build (Electron, like `/screencap`) with a fixed output device for the PA
+- [ ] Shared edit-map library (maps are timestamps only, no audio) — export/import JSON exists today
+- [ ] Spotify as a second player (mute / skip / overlay only; check current developer terms first)
+- [ ] Crossfade between songs; drag to reorder; playback speed in the editor
+- [ ] More styles: air horn / crowd sound over the word, repeat the previous beat
