@@ -77,12 +77,16 @@ export const DEFAULT_SETTINGS = {
   level: 'all',      // 'all' = strong + mild words, 'strong' = strong only
   extraWords: '',
   readyOnly: true,   // game day only plays songs marked Ready
-  model: 'base',     // speech model for auto-draft
+  model: 'small',    // speech model for auto-draft: 'small' (standard) or 'base' (quick)
+  v: 2,
 }
 
 export function loadSettings() {
   try {
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('stadium-edit:settings') || '{}') }
+    const saved = JSON.parse(localStorage.getItem('stadium-edit:settings') || '{}')
+    // v2 made the larger speech model the default; don't carry the old default forward.
+    if (saved.v !== 2) delete saved.model
+    return { ...DEFAULT_SETTINGS, ...saved, v: 2 }
   } catch {
     return { ...DEFAULT_SETTINGS }
   }

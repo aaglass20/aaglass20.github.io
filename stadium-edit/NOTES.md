@@ -11,6 +11,8 @@ detection on music was too unreliable. Nothing is detected at play time any more
 1. **Playlist** — audio files are stored in the browser (IndexedDB), with a small record per song.
 2. **Auto-draft** — Whisper runs in the browser (transformers.js in a web worker, WebGPU when
    available) and returns word-level timestamps. Flagged words become cues. The audio is not uploaded.
+   The song is heard in 30 s passes that start every 10 s, so each moment is heard three times;
+   cues are the union of every pass, and the transcript is the passes folded together (`foldPasses`).
 3. **Review** — waveform editor: drag cue edges, nudge by 50 ms, hold M to mark by ear, double-click
    a transcript word to censor it. The user marks the song **Ready**.
 4. **Game Day** — plays only Ready songs, auto-advances, has Fade out and a Kill Sound button.
@@ -55,10 +57,20 @@ mounted while other tabs are open so music keeps playing.
 
 ## Known limits
 
-- Auto-draft was only tested on clear speech over a synthetic beat. Expect misses on fast rap and
-  dense mixes — review is required, which is why Game Day defaults to Ready songs only.
-- The speech library and model load from jsDelivr and Hugging Face on first use (about 150 MB for
-  the fast model), then come from the browser cache. Playback itself needs no network.
+- Auto-draft has been tested on one real rock sample (a repeated shouted chant) and on clear speech.
+  Expect misses on fast rap and dense mixes — review is required, which is why Game Day defaults
+  to Ready songs only.
+- Whisper failure modes seen on music, and what handles them:
+  - A pass that opens on an instrumental returns "(upbeat music)" and nothing else → overlapping passes.
+  - Repeated lines send it into a loop with many words on one timestamp → those words are dropped
+    (3+ words sharing a start time), and `max_new_tokens` caps the loop.
+  - The first word of a pass, or a word before a gap, gets stretched → trimmed to its end, or
+    both ends are censored when it is longer than 1.5 s.
+- Models: `small` is the default (about 600 MB, once); `base` (about 200 MB) heard the same
+  intro as "sounds of a dog" and missed 8 of 18 words. `large-v3-turbo` was tried and rejected:
+  1.3 GB, and it summarises a repeated chant as a single line.
+- The speech library and model load from jsDelivr and Hugging Face on first use, then come from
+  the browser cache. Playback itself needs no network.
 - `vocalcut` is a centre-cancel, not real stem separation; reverb tails and wide backing vocals stay.
 - Files that carry DRM (old iTunes purchases, anything from a streaming app) will not decode.
 

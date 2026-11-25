@@ -4,7 +4,7 @@ import Editor from './components/Editor'
 import GameDay from './components/GameDay'
 import { addSong, deleteSong, listSongs, loadSettings, putSong, saveSettings, uid } from './lib/store'
 import { forgetBuffer } from './lib/engine'
-import { cuesFromWords, mergeDraft, transcribeSong } from './lib/autodraft'
+import { cuesFromWords, foldPasses, mergeDraft, transcribeSong } from './lib/autodraft'
 
 const isAudio = f => f.type.startsWith('audio/') || /\.(mp3|m4a|aac|wav|ogg|flac|aiff?)$/i.test(f.name)
 
@@ -94,9 +94,11 @@ export default function App() {
     setJobs(j => ({ ...j, [id]: { text: 'Waiting…' } }))
     chain.current = chain.current.then(async () => {
       try {
-        const words = await transcribeSong(id, settingsRef.current.model, text => setJobs(j => ({ ...j, [id]: { text } })))
+        const raw = await transcribeSong(id, settingsRef.current.model, text => setJobs(j => ({ ...j, [id]: { text } })))
         const song = songsRef.current.find(s => s.id === id)
-        if (song) patchSong(id, { words, cues: mergeDraft(song.cues, cuesFromWords(words, settingsRef.current)), status: 'draft' })
+        // Cues come from every pass, not just the folded transcript, so a word that only
+        // one pass caught still gets censored.
+        if (song) patchSong(id, { words: foldPasses(raw, settingsRef.current), cues: mergeDraft(song.cues, cuesFromWords(raw, settingsRef.current)), status: 'draft' })
         setJobs(j => { const n = { ...j }; delete n[id]; return n })
       } catch (err) {
         setJobs(j => ({ ...j, [id]: { error: err.message || 'Auto-draft failed.' } }))

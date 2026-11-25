@@ -90,7 +90,11 @@ export default function Editor({ song, settings, setSettings, patchSong, onDraft
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up) }
   }, [])
 
-  const covering = w => song.cues.find(c => (w.s + w.e) / 2 >= c.start && (w.s + w.e) / 2 <= c.end)
+  const covering = w => {
+    // long (stretched) words are censored at their ends, so test near the start instead
+    const at = w.e - w.s > 1.5 ? w.s + 0.3 : (w.s + w.e) / 2
+    return song.cues.find(c => at >= c.start && at <= c.end)
+  }
   const toggleWord = w => {
     const cue = covering(w)
     if (cue) removeCue(cue.id)

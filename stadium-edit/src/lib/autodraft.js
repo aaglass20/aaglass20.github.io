@@ -55,15 +55,33 @@ export async function transcribeSong(songId, model, onStatus) {
   })
 }
 
-// Words -> cues. The model's word ends are more reliable than its starts, so an
-// over-long word is trimmed from the front.
+// The worker hears every moment in several overlapping passes. Fold those into one
+// transcript: flagged words win, then words nearest the middle of their pass; a word is
+// dropped when one already kept covers the same moment.
+export function foldPasses(raw, settings) {
+  const ranked = raw
+    .map(w => ({ ...w, hit: isExplicit(w.w, settings) }))
+    .sort((a, b) => (b.hit - a.hit) || (a.d - b.d))
+  const kept = []
+  for (const w of ranked) {
+    const mid = (w.s + w.e) / 2
+    const clash = kept.some(k => (mid >= k.s && mid <= k.e) || ((k.s + k.e) / 2 >= w.s && (k.s + k.e) / 2 <= w.e))
+    if (!clash) kept.push(w)
+  }
+  return kept.sort((a, b) => a.s - b.s).map(({ s, e, w }) => ({ s, e, w }))
+}
+
+// Words -> cues. A word the model stretched over a long gap could really sit at either
+// end, so both ends get covered; a miss is worse than an extra half second of censoring.
 export function cuesFromWords(words, settings) {
   const cues = []
+  const add = (start, end, word) => cues.push({ id: uid(), start: Math.max(0, start - 0.08), end: end + 0.12, word, source: 'auto' })
   for (const w of words) {
     if (!isExplicit(w.w, settings)) continue
-    let s = w.s, e = Math.max(w.e, w.s + 0.25)
-    if (e - s > 1.2) s = e - 0.8
-    cues.push({ id: uid(), start: Math.max(0, s - 0.08), end: e + 0.12, word: cleanWord(w.w), source: 'auto' })
+    const word = cleanWord(w.w)
+    const e = Math.max(w.e, w.s + 0.25)
+    if (e - w.s <= 1.5) add(w.s, e, word)
+    else { add(w.s, w.s + 0.8, word); add(e - 0.8, e, word) }
   }
   return cues
 }
@@ -71,6 +89,11 @@ export function cuesFromWords(words, settings) {
 // Keep every cue a person made; replace the previous auto cues with the new ones.
 export function mergeDraft(existing, auto) {
   const manual = existing.filter(c => c.source !== 'auto')
-  const fresh = auto.filter(a => !manual.some(m => a.start < m.end && a.end > m.start))
+  const fresh = []
+  for (const a of auto.filter(a => !manual.some(m => a.start < m.end && a.end > m.start)).sort((x, y) => x.start - y.start)) {
+    const last = fresh[fresh.length - 1]
+    if (last && a.start <= last.end) last.end = Math.max(last.end, a.end)
+    else fresh.push(a)
+  }
   return [...manual, ...fresh].sort((a, b) => a.start - b.start)
 }

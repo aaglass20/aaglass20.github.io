@@ -10,8 +10,7 @@ const MODELS = {
 
 const SR = 16000
 const WIN = 30   // seconds per pass (Whisper's window)
-const STEP = 26  // windows overlap by 4s; each keeps the words in its middle
-const EDGE = 2
+const STEP = 10  // each pass starts 10s later, so every moment is heard three times
 
 let pipe = null
 let pipeKey = ''
@@ -54,21 +53,33 @@ self.onmessage = async ({ data }) => {
     const asr = await getPipe(model, say)
     const total = audio.length / SR
     const words = []
-    const count = Math.max(1, Math.ceil((total - (WIN - STEP)) / STEP))
+    const count = Math.max(1, Math.ceil((total - 5) / STEP))
     for (let i = 0; i < count; i++) {
       say(`Listening for lyrics… ${Math.round(100 * i / count)}%`)
       const t0 = i * STEP
       const slice = audio.subarray(Math.floor(t0 * SR), Math.floor(Math.min(total, t0 + WIN) * SR))
-      if (slice.length < SR / 2) break
-      const res = await asr(slice, { return_timestamps: 'word', chunk_length_s: 30, language: 'en', task: 'transcribe' })
-      const from = i === 0 ? 0 : t0 + EDGE
-      const to = i === count - 1 ? Infinity : t0 + WIN - EDGE
-      for (const c of res.chunks || []) {
-        const s = t0 + (c.timestamp?.[0] ?? 0)
-        const e = t0 + (c.timestamp?.[1] ?? (c.timestamp?.[0] ?? 0) + 0.4)
-        const mid = (s + e) / 2
+      const len = slice.length / SR
+      if (len < 1) break
+      const res = await asr(slice, { return_timestamps: 'word', chunk_length_s: 30, language: 'en', task: 'transcribe', max_new_tokens: 220 })
+      const chunks = (res.chunks || []).filter(c => c.timestamp && c.timestamp[0] != null)
+      // When the model loses its place (music intros, repeated lines) it piles many words
+      // onto one timestamp. Those timings are useless, so drop them; another pass that
+      // starts somewhere else usually places the same words properly.
+      const starts = new Map()
+      for (const c of chunks) {
+        const k = Math.round(c.timestamp[0] * 20)
+        starts.set(k, (starts.get(k) || 0) + 1)
+      }
+      for (const c of chunks) {
+        let s = c.timestamp[0]
+        const e = c.timestamp[1] ?? s + 0.4
+        // The first word of a pass is often stretched back to the very start; trust its end.
+        if (s < 0.05 && e - s > 0.8) s = e - 0.8
         const w = (c.text || '').trim()
-        if (w && mid >= from && mid < to) words.push({ s, e, w })
+        if (!w || /^[([*]|[)\]*]$/.test(w)) continue          // (music), [applause], *sounds*
+        if (s >= len - 0.05 || e <= s || starts.get(Math.round(s * 20)) >= 3) continue
+        // d = how far the word sits from the middle of its pass; nearer is more trustworthy
+        words.push({ s: t0 + s, e: t0 + e, w, d: Math.abs((s + e) / 2 - len / 2) })
       }
     }
     self.postMessage({ id, type: 'done', words })

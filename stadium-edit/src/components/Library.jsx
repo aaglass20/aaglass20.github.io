@@ -142,8 +142,8 @@ export default function Library({ songs, settings, setSettings, jobs, addFiles, 
           <label className="field">
             <span>Auto-draft speech model</span>
             <select value={settings.model} onChange={e => setSettings({ model: e.target.value })}>
-              <option value="base">Fast (about 150 MB download, once)</option>
-              <option value="small">More accurate (about 500 MB download, slower)</option>
+              <option value="small">Standard — catches more (about 600 MB download, once)</option>
+              <option value="base">Quick — misses more (about 200 MB download, once)</option>
             </select>
           </label>
         </div>
