@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Stadium Edit</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <header>
+    <span class="mark">SE</span>
+    <div>
+      <div class="name">Stadium Edit</div>
+      <div class="tag">Streaming test</div>
+    </div>
+    <span id="live" class="pill">Starting…</span>
+  </header>
+
+  <button id="start" class="btn big" hidden>Click to start the sound</button>
+  <p id="problem" class="note err" hidden></p>
+
+  <section class="now">
+    <div id="title" class="title">Waiting for the player…</div>
+    <div id="artist" class="artist"></div>
+    <div class="clockrow">
+      <span id="clock" class="clock">0:00.0</span>
+      <span id="muting" class="muting" hidden>CENSORING</span>
+    </div>
+    <div id="diag" class="diag"></div>
+  </section>
+
+  <button id="mark" class="btn mark-btn">Hold to mark a word (M)</button>
+  <p class="hint">Hold while the word plays. Marks are saved for this track and applied every time it plays.</p>
+
+  <section>
+    <h2>Cues for this track <span id="count"></span></h2>
+    <div class="row">
+      <span>Shift all</span>
+      <button class="btn sm" data-shift="-0.05">−50 ms</button>
+      <button class="btn sm" data-shift="0.05">+50 ms</button>
+      <span class="spacer"></span>
+      <button id="clear" class="btn sm quiet">Clear all</button>
+    </div>
+    <ul id="cues"></ul>
+  </section>
+
+  <section>
+    <h2>Settings</h2>
+    <label>Style
+      <select id="mode">
+        <option value="mute">Silence</option>
+        <option value="beep">Beep</option>
+      </select>
+    </label>
+    <label>Timing <span id="offsetVal"></span>
+      <input id="offset" type="range" min="-600" max="600" step="10">
+    </label>
+    <p class="hint">Slide right if the mute lands early, left if it lands late.</p>
+    <label>Padding around each word <span id="padVal"></span>
+      <input id="pad" type="range" min="0" max="400" step="10">
+    </label>
+    <label>Safety delay <span id="delayVal"></span>
+      <input id="delay" type="range" min="0" max="2000" step="50">
+    </label>
+  </section>
+
+  <section>
+    <h2>Masks</h2>
+    <div class="row">
+      <button id="importBtn" class="btn sm">Use cues from a Stadium Edit file…</button>
+      <button id="exportBtn" class="btn sm">Export all masks</button>
+      <input id="importFile" type="file" accept="application/json,.json" hidden>
+    </div>
+    <div id="importPick" class="row" hidden>
+      <select id="importSel"></select>
+      <button id="importUse" class="btn sm">Use for this track</button>
+    </div>
+    <p id="note" class="note" hidden></p>
+    <p class="hint">A mask is a track name and a list of times. No audio is saved or sent anywhere.</p>
+    <a class="btn sm quiet" href="https://aaglass20.github.io/stadium-edit/" target="_blank" rel="noopener">Open the file editor (your own audio files) ↗</a>
+  </section>
+
+  <script src="panel.js"></script>
+</body>
+</html>

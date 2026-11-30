@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stadium Edit — Spotify test</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <span class="mark">SE</span>
+      <div>
+        <div class="name">Stadium Edit</div>
+        <div class="tag">Spotify test</div>
+      </div>
+      <span id="live" class="pill">Not connected</span>
+    </header>
+
+    <p id="problem" class="note err" hidden></p>
+
+    <!-- Step 1: connect -->
+    <section id="setup">
+      <h2>Connect Spotify</h2>
+      <p class="hint">One-time setup. In your Spotify developer app, add this exact address under Redirect URIs:</p>
+      <div class="row">
+        <code id="redirect"></code>
+        <button id="copyRedirect" class="btn sm">Copy</button>
+      </div>
+      <p id="hostWarn" class="note err" hidden></p>
+      <label>Client ID (from your Spotify developer app)
+        <input id="clientId" type="text" autocomplete="off" spellcheck="false" placeholder="32 letters and numbers">
+      </label>
+      <button id="connect" class="btn big">Connect Spotify</button>
+      <p class="hint">Needs Spotify Premium. You sign in on Spotify's own page; this page never sees your password.</p>
+    </section>
+
+    <!-- Step 2: player -->
+    <div id="player" hidden>
+      <section class="now">
+        <div id="title" class="title">Pick “Stadium Edit” as the device in Spotify</div>
+        <div id="artist" class="artist"></div>
+        <div class="clockrow">
+          <span id="clock" class="clock">0:00.0</span>
+          <span id="muting" class="muting" hidden>CENSORING</span>
+        </div>
+        <div class="row transport">
+          <button id="prev" class="btn sm">⏮</button>
+          <button id="back" class="btn sm">−5 s</button>
+          <button id="toggle" class="btn">Play</button>
+          <button id="next" class="btn sm">⏭</button>
+          <span class="spacer"></span>
+          <button id="here" class="btn sm">Play on this page</button>
+        </div>
+        <label>Volume
+          <input id="volume" type="range" min="0" max="100" step="1">
+        </label>
+      </section>
+
+      <button id="mark" class="btn mark-btn">Hold to mark a word (M)</button>
+      <p class="hint">Hold while the word plays. Marks are saved for this track and applied every time it plays.</p>
+
+      <section>
+        <h2>Cues for this track <span id="count"></span></h2>
+        <div class="row">
+          <span>Shift all</span>
+          <button class="btn sm" data-shift="-0.05">−50 ms</button>
+          <button class="btn sm" data-shift="0.05">+50 ms</button>
+          <span class="spacer"></span>
+          <button id="clear" class="btn sm quiet">Clear all</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button id="draft" class="btn sm">Auto-draft from lyrics</button>
+          <label class="check"><input id="auto" type="checkbox"> Do this for every new track</label>
+        </div>
+        <p id="note" class="note" hidden></p>
+        <ul id="cues"></ul>
+      </section>
+
+      <section>
+        <h2>Lyrics <span id="lyricsInfo"></span></h2>
+        <p class="hint">Red block = will be censored. Red text = flagged but not covered. Click a word to hear it; double-click to censor or un-censor it. From lrclib.net, for checking only — not saved.</p>
+        <div id="lyrics"></div>
+      </section>
+
+      <section>
+        <h2>Settings</h2>
+        <label>Default style
+          <select id="mode">
+            <optgroup label="Subtle">
+              <option value="backwards">Backwards voice (imitation)</option>
+              <option value="bass">Bass note (pick the note below)</option>
+              <option value="crackle">Vinyl crackle</option>
+              <option value="clap">Clap on the beat (tap the beat first)</option>
+              <option value="hats">Hi-hat ticks, in time (tap the beat first)</option>
+              <option value="kick">Soft kick, in time (tap the beat first)</option>
+              <option value="wash">Soft wash (muffled)</option>
+              <option value="swell">Swell back in</option>
+              <option value="duck">Duck (turn it right down)</option>
+            </optgroup>
+            <optgroup label="Obvious">
+              <option value="drums">Drum fill, in time (tap the beat first)</option>
+              <option value="scratch">Record scratch</option>
+              <option value="horn">Air horn</option>
+              <option value="beep">Beep</option>
+              <option value="mute">Silence</option>
+            </optgroup>
+          </select>
+        </label>
+        <label>Style for this song only
+          <select id="songMode"></select>
+        </label>
+        <button id="hear" class="btn sm">Hear this sound</button>
+        <label class="check"><input id="soft" type="checkbox"> Soft edges (fade into and out of each cut)</label>
+        <div class="row" style="margin-top:8px">
+          <span>Bass note for this song</span>
+          <select id="noteSel" style="width:auto"></select>
+          <button id="hearNote" class="btn sm">Hear it</button>
+        </div>
+        <p class="hint">For the bass note style. Play the song and try notes until one sits right with it.</p>
+        <div class="row" style="margin-top:8px">
+          <button id="tap" class="btn sm">Tap the beat (T)</button>
+          <span>Tempo: <span id="tempo">not set</span></span>
+        </div>
+        <p class="hint">For the in-time styles. Start on “one” and tap at least four beats while the song plays.</p>
+        <label>Timing <span id="offsetVal"></span>
+          <input id="offset" type="range" min="-600" max="600" step="10">
+        </label>
+        <p class="hint">Slide right if the mute lands early, left if it lands late.</p>
+        <label>Padding around each word <span id="padVal"></span>
+          <input id="pad" type="range" min="0" max="400" step="10">
+        </label>
+      </section>
+
+      <section>
+        <h2>Masks</h2>
+        <div class="row">
+          <button id="importBtn" class="btn sm">Use cues from a Stadium Edit file…</button>
+          <button id="exportBtn" class="btn sm">Export all masks</button>
+          <input id="importFile" type="file" accept="application/json,.json" hidden>
+        </div>
+        <div id="importPick" class="row" hidden>
+          <select id="importSel"></select>
+          <button id="importUse" class="btn sm">Use for this track</button>
+        </div>
+        <p class="hint">A mask is a track ID and a list of times. No audio is saved or sent anywhere.</p>
+        <div class="row">
+          <a class="btn sm quiet" href="../">Open the file editor (your own audio files)</a>
+          <span class="spacer"></span>
+          <button id="disconnect" class="btn sm quiet">Disconnect Spotify</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script type="module">
+    import { isExplicit, cleanWord } from '../src/lib/words.js'
+    window.SE_WORDS = { isExplicit, cleanWord }
+  </script>
+  <script src="app.js"></script>
+</body>
+</html>

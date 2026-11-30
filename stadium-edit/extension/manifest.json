@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Stadium Edit — streaming test",
+  "version": "0.1.0",
+  "description": "Prototype: mutes marked words while a streaming web player plays. Nothing is recorded.",
+  "minimum_chrome_version": "116",
+  "permissions": ["tabCapture", "activeTab", "storage"],
+  "action": { "default_title": "Stadium Edit: clean this tab" },
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://open.spotify.com/*"],
+      "js": ["page-hook.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://open.spotify.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}
